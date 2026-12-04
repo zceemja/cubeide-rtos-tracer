@@ -98,7 +98,7 @@ async def serve(controller: Controller, port: int, open_browser: bool) -> None:
                 await asyncio.sleep(0.02)
             if not server.started:
                 return
-            print(f"RTOS Trace: {url}", flush=True)
+            print(f"RTOS Trace web UI: {url}", flush=True)
             if open_browser:
                 try:
                     if not await asyncio.to_thread(webbrowser.open, url):

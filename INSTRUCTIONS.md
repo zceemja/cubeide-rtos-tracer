@@ -63,10 +63,10 @@ Open **Run → External Tools → External Tools Configurations… → Program**
 | --- | --- |
 | Location | Browse to `uvx.exe` on **Windows** (`where.exe uvx`), or `uvx` on **Linux/macOS** (`command -v uvx`) |
 | Working Directory | Leave blank |
-| Arguments | Paste the line below, replacing `OWNER/REPO` with this project's GitHub owner and repository name |
+| Arguments | Paste the line below |
 
 ```text
---from git+https://github.com/OWNER/REPO.git rtos-trace --build-config Debug --wait-ready --open-browser
+--from git+https://github.com/zceemja/cubeide-rtos-tracer.git rtos-trace --build-config Debug --wait-ready --open-browser
 ```
 
 In **Build**, turn off **Build before launch** for the recorder. In **Common**, enable **Allocate console** and **Launch in background**, then click **Apply**.
@@ -86,7 +86,7 @@ Leave **Adopt launch if already running** off. In **Common → Display in favori
 
 ## 5. Record a trace
 
-1. Choose **RTOS Trace** from the Debug toolbar dropdown. If the browser doesn't open, use the URL printed in the recorder console.
+1. Choose **RTOS Trace** from the Debug toolbar dropdown. If the browser doesn't open, select the recorder console and open the URL on the **RTOS Trace web UI:** line.
 2. Select **Timed**, enter `5` seconds, and click **Start capture**. The finished trace opens in Perfetto. Use **Download .pftrace** to save a copy; captures are also stored in the project's `.rtos-trace/` folder.
 3. Use **Manual** to stop when you choose, or enter a time limit to stop automatically. Use **Triggered** to capture around a task switch-in or a named marker.
 4. In the **Debug** view, select the **parent Launch Group** and click **Terminate**.

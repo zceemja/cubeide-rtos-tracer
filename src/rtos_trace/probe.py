@@ -71,6 +71,10 @@ class Tcl:
         except OSError as ex:
             raise ProbeError(f"OpenOCD connection failed: {ex}") from ex
 
+    def check_connection(self) -> None:
+        # Tcl result only: OpenOCD's `version` also writes to its console.
+        self.command("expr {1}")
+
     def read(self, address: int, size: int) -> bytes:
         reply = self.command(f"read_memory 0x{address:x} 32 {size // 4}")
         try:

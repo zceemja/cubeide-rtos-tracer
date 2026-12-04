@@ -186,9 +186,9 @@ class Controller:
                             if capture.phase in ("armed", "recording"):
                                 capture.phase, capture.detail = "error", str(ex)
                         # Distinguish bad target data from a closed debugger session.
-                        self.tcl.command("version")
+                        self.tcl.check_connection()
                 else:
-                    self.tcl.command("version")
+                    self.tcl.check_connection()
                 # Pace polls start-to-start so slow reads do not add another full gap.
                 interval = POLL_SECONDS if active else 0.25
                 self.wakeup.wait(max(0, interval - (monotonic() - poll_start)))
