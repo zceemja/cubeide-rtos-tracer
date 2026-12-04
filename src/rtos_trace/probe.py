@@ -9,6 +9,9 @@ from elftools.elf.elffile import ELFFile
 
 HEADER = Struct("<4I")
 RECORD = Struct("<4I16s")
+TELEMETRY = Struct("<Ii")
+CHANNEL = Struct("<I48s16s")
+SAMPLE, SPAN_BEGIN, SPAN_END = 4, 5, 6
 MAGIC = 0x31535452
 MASK = 0xFFFFFFFF
 HALF = 1 << 31
@@ -35,16 +38,37 @@ def project_image(project: Path, image: Path | None, build_config: str | None) -
     return name, image.resolve(strict=True)
 
 
-def trace_symbol(image: Path) -> tuple[int, int]:
+@dataclass(frozen=True, slots=True)
+class Channel:
+    kind: int
+    name: str
+    unit: str
+
+
+def trace_image(image: Path) -> tuple[int, int, tuple[Channel, ...]]:
     with image.open("rb") as stream:
         elf = ELFFile(stream)
         if not elf.little_endian or elf.header["e_machine"] != "EM_ARM":
             raise ValueError(f"Expected a little-endian ARM ELF: {image}")
         symbols = elf.get_section_by_name(".symtab")
-        for symbol in (symbols.get_symbol_by_name("rtos_trace_buffer") or []) if symbols else ():
-            if symbol["st_shndx"] != "SHN_UNDEF":
-                return symbol["st_value"], symbol["st_size"]
-    raise ValueError(f"{image} has no rtos_trace_buffer symbol; build the trace-enabled firmware")
+        ring = next((symbol for symbol in (symbols.get_symbol_by_name("rtos_trace_buffer") or ())
+                     if symbol["st_shndx"] != "SHN_UNDEF"), None) if symbols else None
+        if ring is None:
+            raise ValueError(f"{image} has no rtos_trace_buffer symbol; build the trace-enabled firmware")
+        registry = symbols.get_symbol_by_name("rtos_trace_channels")
+        if not registry:
+            return ring["st_value"], ring["st_size"], ()
+        symbol, = registry
+        section = elf.get_section(symbol["st_shndx"])
+        offset = symbol["st_value"] - section["sh_addr"]
+        data = section.data()[offset:offset + symbol["st_size"]]
+        if not data or len(data) != symbol["st_size"] or len(data) % CHANNEL.size:
+            raise ValueError(f"Invalid trace channel registry in {image}")
+        channels = tuple(Channel(kind, name.partition(b"\0")[0].decode(), unit.partition(b"\0")[0].decode())
+                         for kind, name, unit in CHANNEL.iter_unpack(data))
+        if any(channel.kind not in (SAMPLE, SPAN_BEGIN) or not channel.name for channel in channels):
+            raise ValueError(f"Invalid trace channel registry in {image}")
+        return ring["st_value"], ring["st_size"], channels
 
 
 class Tcl:
@@ -115,12 +139,15 @@ class Event:
     task: int
     kind: int
     name: str
+    channel: int = 0
+    value: int = 0
 
 
 class Ring:
-    def __init__(self, tcl: Tcl, address: int, size: int):
+    def __init__(self, tcl: Tcl, address: int, size: int, channels: tuple[Channel, ...] = ()):
         self.tcl = tcl
         self.address = address
+        self.channels = channels
         magic, self.capacity, self.hz, self.cursor = HEADER.unpack(tcl.read(address, HEADER.size))
         if (magic != MAGIC or self.capacity < 2 or self.capacity & (self.capacity - 1)
                 or HEADER.size + RECORD.size * self.capacity != size or not self.hz):
@@ -164,11 +191,23 @@ class Ring:
         self.cursor = head
         events = []
         for i in range(overwritten, count):
-            seq, tick, task, kind, name = RECORD.unpack_from(raw, i * RECORD.size)
-            if seq != (first + i) & MASK or kind not in (1, 2, 3):
-                raise ProbeError("Trace record sequence or type does not match the ELF ABI")
+            seq, tick, task, kind, payload = RECORD.unpack_from(raw, i * RECORD.size)
+            expected_seq = (first + i) & MASK
+            if seq != expected_seq:
+                raise ProbeError(f"Trace sequence mismatch (expected {expected_seq}, got {seq}); "
+                                 "check that the ELF matches the flashed firmware")
+            if not 1 <= kind <= SPAN_END:
+                raise ProbeError(f"Unsupported trace event type {kind}; "
+                                 "use the recorder version that matches the firmware")
             if self.last_tick is not None:
                 self.tick += (tick - self.last_tick) & MASK
             self.last_tick = tick
-            events.append(Event(self.tick, task, kind, name.split(b"\0", 1)[0].decode("utf-8", "replace")))
+            if kind >= SAMPLE:
+                channel, value = TELEMETRY.unpack_from(payload)
+                expected = SAMPLE if kind == SAMPLE else SPAN_BEGIN
+                if channel >= len(self.channels) or self.channels[channel].kind != expected:
+                    raise ProbeError(f"Trace channel {channel} does not match the ELF; flash the matching firmware")
+                events.append(Event(self.tick, task, kind, "", channel, value if kind == SAMPLE else 0))
+            else:
+                events.append(Event(self.tick, task, kind, payload.partition(b"\0")[0].decode("utf-8", "replace")))
         return lag - count + overwritten, events

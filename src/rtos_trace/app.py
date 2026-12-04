@@ -14,7 +14,7 @@ from starlette.middleware.trustedhost import TrustedHostMiddleware
 import uvicorn
 
 from .capture import Controller, Request
-from .probe import ProbeError, Ring, connect, project_image, trace_symbol
+from .probe import ProbeError, Ring, connect, project_image, trace_image
 
 ASSETS = Path(__file__).with_name("static")
 
@@ -154,17 +154,17 @@ def main() -> int:
                 raise ProbeError("The OpenOCD config did not publish an absolute rtos_trace_project path")
         directory = directory or Path.cwd()
         project, elf = project_image(directory, options.elf, options.build_config)
-        address, size = trace_symbol(elf)
+        address, size, channels = trace_image(elf)
         while True:
             try:
-                Ring(client, address, size)
+                Ring(client, address, size, channels)
                 break
             except ProbeError:
                 if not options.wait_ready or monotonic() >= deadline:
                     raise
                 sleep(0.1)
         output = options.output_dir or directory / ".rtos-trace"
-        controller = Controller(client, address, size, project, elf, output)
+        controller = Controller(client, address, size, project, elf, output, channels)
         asyncio.run(serve(controller, options.port, options.open_browser))
     except (OSError, ValueError, SyntaxError, ELFError, ProbeError) as ex:
         print(f"rtos-trace: {ex}", file=sys.stderr)

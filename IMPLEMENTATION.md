@@ -23,7 +23,9 @@ flowchart LR
     Host -->|Completed .pftrace| UI[Embedded Perfetto]
 ```
 
-The firmware writes little-endian records to `rtos_trace_buffer`. A 16-byte header holds a magic value, capacity, tick frequency, and the latest published sequence number. Each 32-byte record holds a sequence number, target tick, task ID, event kind, and label. The writer preserves the interrupt mask and publishes the sequence only after the record is written and a memory barrier has run. It never waits for the host.
+The firmware writes little-endian records to `rtos_trace_buffer`. A 16-byte header holds a magic value, capacity, tick frequency, and the latest published sequence number. Each 32-byte record holds a sequence number, target tick, task ID, event kind, and 16-byte payload. Task switches and markers use a label; samples and span edges use a numeric channel ID, with an additional signed 32-bit value for samples. The writer preserves the interrupt mask and publishes the sequence only after the record is written and a memory barrier has run. It never waits for the host.
+
+`RTOS_TRACE_DEFINE_CHANNELS` generates channel IDs and the `rtos_trace_channels` table in a non-allocated ELF section that survives GNU Arm `--gc-sections`. The host reads the table once; channel names and units do not occupy target memory or travel over SWD. Task-only firmware without a table still works.
 
 OpenOCD publishes `rtos_trace_project` from the project-local config path. The debugger's post-download command sets `rtos_trace_ready`. The host waits for that flag and the initialized trace header, reads the project name from `.project`, and resolves `Debug/<project-name>.elf`. If the artifact is named differently, use `--elf` instead of `--build-config`. The ELF symbol table supplies the RAM address and buffer size; keep it in the ELF used for capture.
 
@@ -35,12 +37,14 @@ Idle checks return an empty Tcl result. Data queries bypass OpenOCD's console ec
 
 [`capture.py`](src/rtos_trace/capture.py) implements manual, timed, and triggered recording. It caps retained records at 200,000 per capture. The trigger matches an exact switch-in or marker name, and the selected window uses the event's target timestamp with a rolling pre-trigger buffer. Time limits are checked on the host between polls, so the capture can extend slightly beyond the requested duration. A finite target ring can overrun if events are generated faster than OpenOCD drains them.
 
-[`trace.py`](src/rtos_trace/trace.py) exports matched switch-in/out pairs as Perfetto `TrackEvent` slices and marks data loss and triggers separately. The slices show **scheduled intervals**, not interrupt-adjusted CPU time or the reason a task blocked. An unpaired interval at a capture boundary is not drawn.
+[`trace.py`](src/rtos_trace/trace.py) exports matched switch-in/out pairs as Perfetto `TrackEvent` slices, samples as counters, and matched application span edges on per-task tracks. An application span measures elapsed time, including any time its task was preempted. Task slices show **scheduled intervals**, not interrupt-adjusted execution time or the reason a task blocked. Neither kind of slice is drawn across a capture boundary or a dropped-event gap if its edges cannot be paired.
 
 FastAPI serves the browser page and finished trace files on loopback. The page passes a finished `.pftrace` to the hosted Perfetto iframe; it does not stream the timeline live or upload the trace. The embedded viewer needs network access; the file remains downloadable if it cannot load.
 
 ## Local development launch
 
 To run from a local checkout instead of GitHub, use `uv` as the External Tools program and set its arguments to `run --project "/absolute/path/to/checkout" rtos-trace --build-config Debug --wait-ready --open-browser`. The example below shows the same Program dialog with a Linux `env` launcher and `RTOS_TRACE_HOME` pointing at the checkout.
+
+When testing uncommitted firmware or recorder changes together, use this editable launch, not `uvx --from <local checkout>` (which can reuse an installed build) or the GitHub `uvx` command (which only sees published commits). Restart the launch and use the newly printed URL; refreshing an old page does not restart the recorder.
 
 ![CubeIDE External Tools Program dialog showing a local-checkout launch](images/cubeide-recorder.png)

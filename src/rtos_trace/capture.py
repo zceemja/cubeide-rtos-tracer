@@ -7,7 +7,7 @@ from typing import Annotated, Literal
 
 from pydantic import BaseModel, Field, StringConstraints, model_validator
 
-from .probe import Event, ProbeError, Ring, Tcl
+from .probe import Channel, Event, ProbeError, Ring, Tcl
 from .trace import encode
 
 POLL_SECONDS = 0.025
@@ -86,9 +86,11 @@ class Capture:
 
 
 class Controller:
-    def __init__(self, tcl: Tcl, address: int, size: int, project: str, elf: Path, output: Path):
+    def __init__(self, tcl: Tcl, address: int, size: int, project: str, elf: Path, output: Path,
+                 channels: tuple[Channel, ...] = ()):
         self.tcl, self.address, self.size = tcl, address, size
         self.project, self.elf, self.output = project, elf, output
+        self.channels = channels
         self.lock = Lock()
         self.shutdown = Signal()
         self.disconnected = Signal()
@@ -141,7 +143,7 @@ class Controller:
 
     def _save(self, capture: Capture, hz: int, detail: str) -> None:
         try:
-            trace = encode(capture.records, hz, capture.trigger)
+            trace = encode(capture.records, hz, capture.trigger, self.channels)
             with self.lock:
                 if capture.phase != "recording" or self.shutdown.is_set():
                     return
@@ -167,7 +169,7 @@ class Controller:
                     assert capture is not None
                     try:
                         if capture is not current:
-                            ring = Ring(self.tcl, self.address, self.size)
+                            ring = Ring(self.tcl, self.address, self.size, self.channels)
                             current = capture
                             capture.began = monotonic()
                         assert ring is not None
