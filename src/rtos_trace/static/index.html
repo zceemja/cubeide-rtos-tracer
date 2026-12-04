@@ -1,0 +1,98 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>STM32 RTOS Trace</title>
+  <link rel="stylesheet" href="/static/capture.css">
+  <script defer src="/static/capture.js"></script>
+</head>
+<body>
+  <main>
+    <header class="toolbar">
+      <div class="toolbar-heading">
+        <h1>STM32 RTOS Trace</h1>
+        <dl class="status" aria-label="Target status">
+          <div><dt>State</dt><dd id="phase">Connecting…</dd></div>
+          <div><dt>Events</dt><dd id="events">—</dd></div>
+          <div><dt>Dropped</dt><dd id="dropped">—</dd></div>
+        </dl>
+        <p id="detail" role="status"></p>
+        <details class="target-details">
+          <summary>Target details</summary>
+          <p>Launch the debug session from STM32CubeIDE and resume the target so it can record events. This page uses the IDE’s OpenOCD session; it does not open another probe connection.</p>
+          <dl>
+            <dt>Project</dt><dd id="project">—</dd>
+            <dt>ELF</dt><dd id="elf">—</dd>
+          </dl>
+        </details>
+      </div>
+      <form id="capture" aria-label="Capture">
+        <fieldset id="settings" disabled>
+          <label>Mode
+            <select id="mode" name="mode">
+              <option value="manual">Manual</option>
+              <option value="timed">Timed</option>
+              <option value="triggered">Triggered</option>
+            </select>
+          </label>
+          <fieldset id="manual-fields" class="fields">
+            <label>Time limit (s, optional)
+              <input name="duration" type="number" min="0.1" max="300" step="any" aria-describedby="manual-help">
+            </label>
+            <p id="manual-help" class="hint">Leave blank to record until Stop.</p>
+          </fieldset>
+          <fieldset id="timed-fields" class="fields" hidden disabled>
+            <label>Duration (s)
+              <input name="duration" type="number" min="0.1" max="300" step="any" value="5" required>
+            </label>
+          </fieldset>
+          <fieldset id="triggered-fields" class="fields" hidden disabled>
+            <label>Trigger event
+              <select name="event_kind">
+                <option value="switch_in">Task switch-in</option>
+                <option value="marker">Named marker</option>
+              </select>
+            </label>
+            <label>Task or marker name
+              <input name="event_name" type="text" pattern=".*\S.*" required>
+            </label>
+            <label>Before trigger (s)
+              <input name="pre" type="number" min="0" max="60" step="any" value="1" required>
+            </label>
+            <label>After trigger (s)
+              <input name="post" type="number" min="0.1" max="60" step="any" value="2" required>
+            </label>
+            <label>Trigger timeout (s)
+              <input name="timeout" type="number" min="0.1" max="300" step="any" value="30" required>
+            </label>
+          </fieldset>
+        </fieldset>
+        <div class="actions">
+          <button id="start" type="submit" class="primary" disabled>Start capture</button>
+          <button id="stop" type="button" disabled>Stop</button>
+          <button id="cancel" type="button" disabled>Cancel capture</button>
+        </div>
+      </form>
+      <p id="connection-error" class="error" role="alert" hidden></p>
+      <p id="action-error" class="error" role="alert" hidden></p>
+    </header>
+
+    <section class="trace-viewer" aria-labelledby="trace-title">
+      <div class="trace-header">
+        <div class="trace-heading">
+          <h2 id="trace-title">Perfetto</h2>
+          <p id="viewer-status" role="status">Completed captures open here automatically.</p>
+        </div>
+        <div class="actions">
+          <button id="retry" type="button" hidden>Retry Perfetto</button>
+          <a id="download" href="/api/trace" download="rtos-trace.pftrace" hidden>Download .pftrace</a>
+        </div>
+      </div>
+      <div class="viewer-surface">
+        <iframe id="perfetto" title="Perfetto trace viewer" referrerpolicy="no-referrer"></iframe>
+      </div>
+    </section>
+  </main>
+</body>
+</html>

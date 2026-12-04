@@ -1,0 +1,16 @@
+# Python and uv
+__pycache__/
+*.py[cod]
+.venv/
+.pytest_cache/
+.ruff_cache/
+.coverage
+
+# Package build output
+/build/
+/dist/
+*.egg-info/
+
+# Local trace captures
+.rtos-trace/
+*.pftrace

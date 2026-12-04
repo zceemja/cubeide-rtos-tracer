@@ -1,0 +1,15 @@
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[project]
+name = "rtos-trace"
+version = "0.1.0"
+requires-python = ">=3.11"
+dependencies = ["fastapi>=0.115", "uvicorn>=0.34", "pyelftools>=0.32", "perfetto>=0.16"]
+
+[project.scripts]
+rtos-trace = "rtos_trace.app:main"
+
+[dependency-groups]
+dev = ["httpx>=0.28", "pytest>=8"]
