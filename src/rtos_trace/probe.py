@@ -71,12 +71,17 @@ class Tcl:
         except OSError as ex:
             raise ProbeError(f"OpenOCD connection failed: {ex}") from ex
 
+    def query(self, command: str) -> str:
+        # OpenOCD sends top-level Tcl results to both the console and the RPC
+        # socket. A top-level JIM_EXIT returns the value only on the socket;
+        # it does not stop OpenOCD.
+        return self.command(f"return -level 0 -code exit [{command}]")
+
     def check_connection(self) -> None:
-        # Tcl result only: OpenOCD's `version` also writes to its console.
-        self.command("expr {1}")
+        self.command("list")  # Empty Tcl result: nothing to print.
 
     def read(self, address: int, size: int) -> bytes:
-        reply = self.command(f"read_memory 0x{address:x} 32 {size // 4}")
+        reply = self.query(f"read_memory 0x{address:x} 32 {size // 4}")
         try:
             words = [int(word, 0) for word in reply.split()]
             if len(words) == size // 4:
@@ -92,7 +97,7 @@ def connect(endpoint: tuple[str, int], *, wait_ready: bool, timeout: float) -> T
         client = None
         try:
             client = Tcl(endpoint)
-            if not wait_ready or client.command("info exists rtos_trace_ready").strip() == "1":
+            if not wait_ready or client.query("info exists rtos_trace_ready").strip() == "1":
                 return client
             error = "CubeIDE has not completed the firmware download"
         except (OSError, ProbeError) as ex:

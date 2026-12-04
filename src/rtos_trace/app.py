@@ -91,6 +91,10 @@ async def serve(controller: Controller, port: int, open_browser: bool) -> None:
     app = create_app(controller)
     with socket.create_server(("127.0.0.1", port)) as listener:
         url = f"http://127.0.0.1:{listener.getsockname()[1]}/"
+        announcement = f"RTOS Trace web UI: {url}"
+        # Publish to the debugger console while we still own the Tcl socket.
+        # Uvicorn starts the capture thread in the app lifespan.
+        await asyncio.to_thread(controller.tcl.command, f"echo {{{announcement}}}")
         server = uvicorn.Server(uvicorn.Config(app, access_log=False))
 
         async def monitor():
@@ -98,7 +102,7 @@ async def serve(controller: Controller, port: int, open_browser: bool) -> None:
                 await asyncio.sleep(0.02)
             if not server.started:
                 return
-            print(f"RTOS Trace web UI: {url}", flush=True)
+            print(announcement, flush=True)
             if open_browser:
                 try:
                     if not await asyncio.to_thread(webbrowser.open, url):
@@ -144,7 +148,7 @@ def main() -> int:
         client = connect(options.openocd_tcl, wait_ready=options.wait_ready, timeout=45)
         directory = options.project
         if directory is None and options.wait_ready:
-            project_path = client.command("set rtos_trace_project").rstrip("\r\n")
+            project_path = client.query("set rtos_trace_project").rstrip("\r\n")
             directory = Path(project_path)
             if not directory.is_absolute():
                 raise ProbeError("The OpenOCD config did not publish an absolute rtos_trace_project path")

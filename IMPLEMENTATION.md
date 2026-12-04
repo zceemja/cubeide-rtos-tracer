@@ -29,6 +29,8 @@ OpenOCD publishes `rtos_trace_project` from the project-local config path. The d
 
 The recorder shares the IDE's OpenOCD instance. GDB uses port `3333`; the recorder uses Tcl RPC on loopback port `6666`. The reader batches RAM reads, checks publication again after each batch to detect overwritten records, and marks gaps rather than drawing task slices across them. Stop the parent launch group to close the debug connection and recorder. Do not start a second OpenOCD for the same probe.
 
+Idle checks return an empty Tcl result. Data queries bypass OpenOCD's console echo without changing the global log level. At startup the recorder writes the bound web URL to both the OpenOCD and recorder consoles.
+
 ## Capture and visualization
 
 [`capture.py`](src/rtos_trace/capture.py) implements manual, timed, and triggered recording. It caps retained records at 200,000 per capture. The trigger matches an exact switch-in or marker name, and the selected window uses the event's target timestamp with a rolling pre-trigger buffer. Time limits are checked on the host between polls, so the capture can extend slightly beyond the requested duration. A finite target ring can overrun if events are generated faster than OpenOCD drains them.

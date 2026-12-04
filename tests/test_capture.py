@@ -62,7 +62,10 @@ class Target:
                     if byte != b"\x1a":
                         command.extend(byte)
                         continue
-                    fields = command.decode().split()
+                    line = command.decode()
+                    if line.startswith("return -level 0 -code exit ["):
+                        line = line.partition("[")[2][:-1]
+                    fields = line.split()
                     if fields[0] == "read_memory":
                         data = target.read(int(fields[1], 0), 4 * int(fields[3]))
                         reply = " ".join(hex(int.from_bytes(data[i:i + 4], "little")) for i in range(0, len(data), 4))
@@ -70,8 +73,10 @@ class Target:
                         reply = str(target.project)
                     elif fields == ["info", "exists", "rtos_trace_ready"]:
                         reply = "1"
+                    elif fields == ["list"]:
+                        reply = ""
                     else:
-                        reply = "OpenOCD"
+                        raise AssertionError(f"Unexpected Tcl command: {line}")
                     self.wfile.write(reply.encode() + b"\x1a")
                     command.clear()
 

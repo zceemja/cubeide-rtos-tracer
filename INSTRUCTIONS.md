@@ -86,7 +86,7 @@ Leave **Adopt launch if already running** off. In **Common → Display in favori
 
 ## 5. Record a trace
 
-1. Choose **RTOS Trace** from the Debug toolbar dropdown. If the browser doesn't open, select the recorder console and open the URL on the **RTOS Trace web UI:** line.
+1. Choose **RTOS Trace** from the Debug toolbar dropdown. If the browser doesn't open, look for **RTOS Trace web UI:** in the OpenOCD or recorder console.
 2. Select **Timed**, enter `5` seconds, and click **Start capture**. The finished trace opens in Perfetto. Use **Download .pftrace** to save a copy; captures are also stored in the project's `.rtos-trace/` folder.
 3. Use **Manual** to stop when you choose, or enter a time limit to stop automatically. Use **Triggered** to capture around a task switch-in or a named marker.
 4. In the **Debug** view, select the **parent Launch Group** and click **Terminate**.
